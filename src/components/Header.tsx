@@ -100,7 +100,7 @@ export default function Header() {
   const currentOption = THEME_OPTIONS.find((option) => option.value === theme) ?? THEME_OPTIONS[2];
 
   return (
-    <header className="border-b border-gray-100 dark:border-gray-800">
+    <header className="relative z-30 border-b border-gray-100 dark:border-gray-800">
       <div className="mx-auto px-8 py-5 max-w-[1200px]">
         <div className="flex items-center justify-between">
           <a
@@ -154,7 +154,7 @@ export default function Header() {
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full mt-2 z-10 flex flex-col gap-1 p-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg"
+                  className="absolute right-0 top-full mt-2 z-10 flex flex-col gap-1 p-1 min-w-36 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg"
                 >
                   {THEME_OPTIONS.map(({ value, label, Icon }) => (
                     <button
@@ -162,16 +162,15 @@ export default function Header() {
                       type="button"
                       role="menuitemradio"
                       aria-checked={theme === value}
-                      aria-label={label}
-                      title={label}
                       onClick={() => handleThemeChange(value)}
-                      className={`p-1.5 rounded transition-colors cursor-pointer ${
+                      className={`flex items-center gap-2 px-2 py-1.5 text-sm whitespace-nowrap rounded transition-colors cursor-pointer ${
                         theme === value
                           ? 'text-blue-600 dark:text-blue-400 bg-gray-100 dark:bg-gray-800'
                           : 'text-gray-400 dark:text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800'
                       }`}
                     >
                       <Icon />
+                      {label}
                     </button>
                   ))}
                 </div>
