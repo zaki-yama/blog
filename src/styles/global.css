@@ -150,6 +150,7 @@ body {
 .prose img {
   max-width: 100%;
   height: auto;
+  margin-inline: auto;
 }
 
 /* Mermaid diagrams: rendered client-side into the div's contents */
