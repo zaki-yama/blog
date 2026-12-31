@@ -81,7 +81,7 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
-        marginTop: '32px',
+        marginTop: '16px',
       },
       children: [
         {
@@ -111,7 +111,7 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
                     {
                       type: 'span',
                       props: {
-                        style: { fontSize: '18px', color: '#6ee7b7' },
+                        style: { fontSize: '28px', color: '#6ee7b7' },
                         children: '$',
                       },
                     },
@@ -119,7 +119,7 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
                       type: 'span',
                       props: {
                         style: {
-                          fontSize: '22px',
+                          fontSize: '32px',
                           fontWeight: '600',
                           color: '#93c5fd',
                         },
@@ -168,7 +168,7 @@ function tagsBadge(tags: string[]): SatoriNode {
             type: 'span',
             props: {
               style: {
-                fontSize: '18px',
+                fontSize: '28px',
                 color: '#93c5fd',
                 fontWeight: '500',
               },
@@ -181,17 +181,27 @@ function tagsBadge(tags: string[]): SatoriNode {
   };
 }
 
+// Approximate width in em: ASCII glyphs are narrower than Japanese ones.
+function titleWidth(title: string): number {
+  return [...title].reduce((width, char) => width + (char <= '~' ? 0.6 : 1), 0);
+}
+
+// Sizes are chosen so that the title fits between the tags and the footer.
 function titleFontSize(title: string, hasSubtitle: boolean): string {
   if (hasSubtitle) {
     return '72px';
   }
-  if (title.length > 60) {
-    return '42px';
+  const width = titleWidth(title);
+  if (width > 60) {
+    return '44px';
   }
-  if (title.length > 40) {
-    return '48px';
+  if (width > 40) {
+    return '52px';
   }
-  return '54px';
+  if (width > 27) {
+    return '64px';
+  }
+  return '76px';
 }
 
 function titleLineHeight(hasSubtitle: boolean): string {
@@ -213,6 +223,7 @@ function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
         lineHeight: titleLineHeight(hasSubtitle),
         letterSpacing: '-0.02em',
         wordBreak: 'break-word',
+        textWrap: 'balance',
       },
       children: title,
     },
@@ -287,10 +298,6 @@ export async function renderOgImage({
         height: '100%',
         width: '100%',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#0a0e14',
-        padding: '40px',
       },
       children: {
         type: 'div',
@@ -301,8 +308,6 @@ export async function renderOgImage({
             width: '100%',
             height: '100%',
             backgroundColor: '#1a1d23',
-            borderRadius: '12px',
-            border: '1px solid #2d3139',
             overflow: 'hidden',
           },
           children: [
@@ -314,7 +319,7 @@ export async function renderOgImage({
                   display: 'flex',
                   flexDirection: 'column',
                   flex: '1',
-                  padding: '40px',
+                  padding: '40px 56px',
                 },
                 children: [body, footer(footerText, logoDataUrl)],
               },
