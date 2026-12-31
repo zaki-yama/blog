@@ -29,7 +29,7 @@ async function loadFont(): Promise<ArrayBuffer> {
 }
 
 function getLogoDataUrl(): string {
-  const logoBuffer = readFileSync(resolve(process.cwd(), 'public/logo.png'));
+  const logoBuffer = readFileSync(resolve(process.cwd(), 'public/512x512.png'));
   return `data:image/png;base64,${logoBuffer.toString('base64')}`;
 }
 
