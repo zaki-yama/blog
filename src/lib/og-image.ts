@@ -100,36 +100,11 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
           props: {
             style: {
               display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '24px',
             },
             children: [
-              {
-                type: 'div',
-                props: {
-                  style: { display: 'flex', alignItems: 'center', gap: '12px' },
-                  children: [
-                    {
-                      type: 'span',
-                      props: {
-                        style: { fontSize: '28px', color: '#6ee7b7' },
-                        children: '$',
-                      },
-                    },
-                    {
-                      type: 'span',
-                      props: {
-                        style: {
-                          fontSize: '32px',
-                          fontWeight: '600',
-                          color: '#93c5fd',
-                        },
-                        children: text,
-                      },
-                    },
-                  ],
-                },
-              },
               {
                 type: 'img',
                 props: {
@@ -139,6 +114,17 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
                     height: '96px',
                     borderRadius: '50%',
                   },
+                },
+              },
+              {
+                type: 'span',
+                props: {
+                  style: {
+                    fontSize: '32px',
+                    fontWeight: '600',
+                    color: '#93c5fd',
+                  },
+                  children: text,
                 },
               },
             ],
@@ -153,7 +139,7 @@ function tagsBadge(tags: string[]): SatoriNode {
   return {
     type: 'div',
     props: {
-      style: { display: 'flex', marginBottom: '32px' },
+      style: { display: 'flex', justifyContent: 'center', marginBottom: '32px' },
       children: {
         type: 'div',
         props: {
@@ -283,6 +269,7 @@ function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
         letterSpacing: '-0.02em',
         display: 'flex',
         flexDirection: 'column',
+        alignItems: 'center',
         whiteSpace: 'nowrap',
       },
       children: lines.map((line) => ({ type: 'div', props: { children: line } })),
@@ -296,7 +283,7 @@ function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
   return {
     type: 'div',
     props: {
-      style: { display: 'flex', flexDirection: 'column', gap: '20px' },
+      style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' },
       children: [
         titleNode,
         {
@@ -338,7 +325,7 @@ export async function renderOgImage({
   bodyChildren.push({
     type: 'div',
     props: {
-      style: { display: 'flex', flex: '1', alignItems: 'center' },
+      style: { display: 'flex', flex: '1', alignItems: 'center', justifyContent: 'center' },
       children: titleBlock(title, subtitle),
     },
   });
