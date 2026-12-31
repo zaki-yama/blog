@@ -2,6 +2,7 @@ import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { loadDefaultJapaneseParser } from 'budoux';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SatoriNode = any;
@@ -28,7 +29,7 @@ async function loadFont(): Promise<ArrayBuffer> {
 }
 
 function getLogoDataUrl(): string {
-  const logoBuffer = readFileSync(resolve(process.cwd(), 'public/logo.png'));
+  const logoBuffer = readFileSync(resolve(process.cwd(), 'public/512x512.png'));
   return `data:image/png;base64,${logoBuffer.toString('base64')}`;
 }
 
@@ -81,7 +82,7 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
-        marginTop: '32px',
+        marginTop: '16px',
       },
       children: [
         {
@@ -99,36 +100,11 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
           props: {
             style: {
               display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '24px',
             },
             children: [
-              {
-                type: 'div',
-                props: {
-                  style: { display: 'flex', alignItems: 'center', gap: '12px' },
-                  children: [
-                    {
-                      type: 'span',
-                      props: {
-                        style: { fontSize: '18px', color: '#6ee7b7' },
-                        children: '$',
-                      },
-                    },
-                    {
-                      type: 'span',
-                      props: {
-                        style: {
-                          fontSize: '22px',
-                          fontWeight: '600',
-                          color: '#93c5fd',
-                        },
-                        children: text,
-                      },
-                    },
-                  ],
-                },
-              },
               {
                 type: 'img',
                 props: {
@@ -138,6 +114,17 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
                     height: '96px',
                     borderRadius: '50%',
                   },
+                },
+              },
+              {
+                type: 'span',
+                props: {
+                  style: {
+                    fontSize: '32px',
+                    fontWeight: '600',
+                    color: '#93c5fd',
+                  },
+                  children: text,
                 },
               },
             ],
@@ -152,7 +139,7 @@ function tagsBadge(tags: string[]): SatoriNode {
   return {
     type: 'div',
     props: {
-      style: { display: 'flex', marginBottom: '32px' },
+      style: { display: 'flex', justifyContent: 'center', marginBottom: '32px' },
       children: {
         type: 'div',
         props: {
@@ -168,7 +155,7 @@ function tagsBadge(tags: string[]): SatoriNode {
             type: 'span',
             props: {
               style: {
-                fontSize: '18px',
+                fontSize: '28px',
                 color: '#93c5fd',
                 fontWeight: '500',
               },
@@ -181,40 +168,111 @@ function tagsBadge(tags: string[]): SatoriNode {
   };
 }
 
-function titleFontSize(title: string, hasSubtitle: boolean): string {
-  if (hasSubtitle) {
-    return '72px';
+const TITLE_SIZES = [76, 64, 56, 44, 36];
+const TITLE_WITH_SUBTITLE_SIZE = 72;
+const TITLE_LINE_HEIGHT = 1.3;
+// Space left for the title between the tags and the footer.
+const TITLE_MAX_WIDTH = 1088;
+const TITLE_MAX_HEIGHT = 240;
+
+const phraseParser = loadDefaultJapaneseParser();
+
+// Approximate width in em, slightly overestimated for ASCII glyphs.
+function charWidth(char: string): number {
+  if (char > '~') {
+    return 1;
   }
-  if (title.length > 60) {
-    return '42px';
+  return /[A-Z]/.test(char) ? 0.7 : 0.6;
+}
+
+function textWidth(text: string): number {
+  return [...text].reduce((width, char) => width + charWidth(char), 0);
+}
+
+// Split into chunks that stay on one line: Japanese phrases, words when a
+// phrase is too long for a line, and characters when even a word is too long.
+function titleChunks(title: string, maxWidth: number): string[] {
+  const fits = (text: string) => textWidth(text.trimEnd()) <= maxWidth;
+  return phraseParser
+    .parse(title)
+    .flatMap((phrase) => (fits(phrase) ? [phrase] : phrase.split(/(?<= )/)))
+    .flatMap((word) => (fits(word) ? [word] : [...word]));
+}
+
+function wrapChunks(chunks: string[], maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const chunk of chunks) {
+    if (line && textWidth((line + chunk).trimEnd()) > maxWidth) {
+      lines.push(line.trimEnd());
+      line = '';
+    }
+    line += chunk;
   }
-  if (title.length > 40) {
-    return '48px';
+  return [...lines, line.trimEnd()];
+}
+
+// Narrow the lines as far as possible without adding one, to even them out.
+function balanceLines(chunks: string[], maxWidth: number): string[] {
+  let lines = wrapChunks(chunks, maxWidth);
+  const lineCount = lines.length;
+  const minWidth = Math.max(...chunks.map((chunk) => textWidth(chunk.trimEnd())));
+  for (let width = maxWidth - 0.5; width >= minWidth; width -= 0.5) {
+    const narrower = wrapChunks(chunks, width);
+    if (narrower.length > lineCount) {
+      break;
+    }
+    lines = narrower;
   }
-  return '54px';
+  return lines;
+}
+
+interface TitleLayout {
+  lines: string[];
+  fontSize: number;
+}
+
+// Use the largest size at which the title fits above the footer.
+function layoutTitle(title: string, sizes: number[]): TitleLayout {
+  const layouts = sizes.map((fontSize) => {
+    const maxWidth = TITLE_MAX_WIDTH / fontSize;
+    return { lines: balanceLines(titleChunks(title, maxWidth), maxWidth), fontSize };
+  });
+  return (
+    layouts.find(
+      ({ lines, fontSize }) => lines.length * fontSize * TITLE_LINE_HEIGHT <= TITLE_MAX_HEIGHT,
+    ) ?? layouts[layouts.length - 1]
+  );
 }
 
 function titleLineHeight(hasSubtitle: boolean): string {
   if (hasSubtitle) {
     return '1.2';
   }
-  return '1.3';
+  return String(TITLE_LINE_HEIGHT);
 }
 
 function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
   const hasSubtitle = Boolean(subtitle);
+  const { lines, fontSize } = layoutTitle(
+    title,
+    hasSubtitle ? [TITLE_WITH_SUBTITLE_SIZE] : TITLE_SIZES,
+  );
   const titleNode: SatoriNode = {
     type: 'div',
     props: {
       style: {
-        fontSize: titleFontSize(title, hasSubtitle),
+        fontSize: `${fontSize}px`,
         fontWeight: '700',
         color: '#e5e7eb',
         lineHeight: titleLineHeight(hasSubtitle),
         letterSpacing: '-0.02em',
-        wordBreak: 'break-word',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        whiteSpace: 'nowrap',
       },
-      children: title,
+      children: lines.map((line) => ({ type: 'div', props: { children: line } })),
     },
   };
 
@@ -225,7 +283,7 @@ function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
   return {
     type: 'div',
     props: {
-      style: { display: 'flex', flexDirection: 'column', gap: '20px' },
+      style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' },
       children: [
         titleNode,
         {
@@ -267,7 +325,7 @@ export async function renderOgImage({
   bodyChildren.push({
     type: 'div',
     props: {
-      style: { display: 'flex', flex: '1', alignItems: 'center' },
+      style: { display: 'flex', flex: '1', alignItems: 'center', justifyContent: 'center' },
       children: titleBlock(title, subtitle),
     },
   });
@@ -287,10 +345,6 @@ export async function renderOgImage({
         height: '100%',
         width: '100%',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#0a0e14',
-        padding: '40px',
       },
       children: {
         type: 'div',
@@ -301,8 +355,6 @@ export async function renderOgImage({
             width: '100%',
             height: '100%',
             backgroundColor: '#1a1d23',
-            borderRadius: '12px',
-            border: '1px solid #2d3139',
             overflow: 'hidden',
           },
           children: [
@@ -314,7 +366,7 @@ export async function renderOgImage({
                   display: 'flex',
                   flexDirection: 'column',
                   flex: '1',
-                  padding: '40px',
+                  padding: '40px 56px',
                 },
                 children: [body, footer(footerText, logoDataUrl)],
               },
