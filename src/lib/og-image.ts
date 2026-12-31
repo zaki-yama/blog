@@ -100,22 +100,10 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
           props: {
             style: {
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '24px',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
             },
             children: [
-              {
-                type: 'img',
-                props: {
-                  src: logoDataUrl,
-                  style: {
-                    width: '96px',
-                    height: '96px',
-                    borderRadius: '50%',
-                  },
-                },
-              },
               {
                 type: 'div',
                 props: {
@@ -142,6 +130,17 @@ function footer(text: string, logoDataUrl: string): SatoriNode {
                   ],
                 },
               },
+              {
+                type: 'img',
+                props: {
+                  src: logoDataUrl,
+                  style: {
+                    width: '96px',
+                    height: '96px',
+                    borderRadius: '50%',
+                  },
+                },
+              },
             ],
           },
         },
@@ -154,7 +153,7 @@ function tagsBadge(tags: string[]): SatoriNode {
   return {
     type: 'div',
     props: {
-      style: { display: 'flex', justifyContent: 'center', marginBottom: '32px' },
+      style: { display: 'flex', marginBottom: '32px' },
       children: {
         type: 'div',
         props: {
@@ -188,8 +187,6 @@ const TITLE_WITH_SUBTITLE_SIZE = 72;
 const TITLE_LINE_HEIGHT = 1.3;
 // Space left for the title between the tags and the footer.
 const TITLE_MAX_WIDTH = 1088;
-// X crops the image to its central square (630px) in some views.
-const TITLE_CROP_SAFE_WIDTH = 610;
 const TITLE_MAX_HEIGHT = 240;
 
 const phraseParser = loadDefaultJapaneseParser();
@@ -249,31 +246,17 @@ interface TitleLayout {
   fontSize: number;
 }
 
-function layoutLines(title: string, fontSize: number, widthPx: number): string[] {
-  const maxWidth = widthPx / fontSize;
-  return balanceLines(titleChunks(title, maxWidth), maxWidth);
-}
-
-function fitsHeight(lines: string[], fontSize: number): boolean {
-  return lines.length * fontSize * TITLE_LINE_HEIGHT <= TITLE_MAX_HEIGHT;
-}
-
-// Use the largest size at which the title fits above the footer, then wrap it
-// within the crop-safe width if that needs no smaller size and splits no phrase.
+// Use the largest size at which the title fits above the footer.
 function layoutTitle(title: string, sizes: number[]): TitleLayout {
-  const fontSize =
-    sizes.find((size) => fitsHeight(layoutLines(title, size, TITLE_MAX_WIDTH), size)) ??
-    sizes[sizes.length - 1];
-
-  const phrases = phraseParser.parse(title);
-  const phrasesFit = phrases.every(
-    (phrase) => textWidth(phrase.trimEnd()) * fontSize <= TITLE_CROP_SAFE_WIDTH,
+  const layouts = sizes.map((fontSize) => {
+    const maxWidth = TITLE_MAX_WIDTH / fontSize;
+    return { lines: balanceLines(titleChunks(title, maxWidth), maxWidth), fontSize };
+  });
+  return (
+    layouts.find(
+      ({ lines, fontSize }) => lines.length * fontSize * TITLE_LINE_HEIGHT <= TITLE_MAX_HEIGHT,
+    ) ?? layouts[layouts.length - 1]
   );
-  const safeLines = layoutLines(title, fontSize, TITLE_CROP_SAFE_WIDTH);
-  if (phrasesFit && fitsHeight(safeLines, fontSize)) {
-    return { lines: safeLines, fontSize };
-  }
-  return { lines: layoutLines(title, fontSize, TITLE_MAX_WIDTH), fontSize };
 }
 
 function titleLineHeight(hasSubtitle: boolean): string {
@@ -300,7 +283,6 @@ function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
         letterSpacing: '-0.02em',
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center',
         whiteSpace: 'nowrap',
       },
       children: lines.map((line) => ({ type: 'div', props: { children: line } })),
@@ -314,7 +296,7 @@ function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
   return {
     type: 'div',
     props: {
-      style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' },
+      style: { display: 'flex', flexDirection: 'column', gap: '20px' },
       children: [
         titleNode,
         {
@@ -356,7 +338,7 @@ export async function renderOgImage({
   bodyChildren.push({
     type: 'div',
     props: {
-      style: { display: 'flex', flex: '1', alignItems: 'center', justifyContent: 'center' },
+      style: { display: 'flex', flex: '1', alignItems: 'center' },
       children: titleBlock(title, subtitle),
     },
   });
