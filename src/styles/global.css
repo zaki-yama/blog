@@ -351,6 +351,12 @@ body {
   font-style: normal;
 }
 
+/* widgets.js swaps the blockquote for a div.twitter-tweet with an inline
+   max-width narrower than the content width, so center it like images. */
+.prose .twitter-tweet-rendered {
+  margin-inline: auto;
+}
+
 /* Link cards: build-time OGP preview for bare URLs */
 .prose a.link-card {
   display: flex;
