@@ -2,6 +2,7 @@ import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { loadDefaultJapaneseParser } from 'budoux';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SatoriNode = any;
@@ -181,51 +182,110 @@ function tagsBadge(tags: string[]): SatoriNode {
   };
 }
 
-// Approximate width in em: ASCII glyphs are narrower than Japanese ones.
-function titleWidth(title: string): number {
-  return [...title].reduce((width, char) => width + (char <= '~' ? 0.6 : 1), 0);
+const TITLE_SIZES = [76, 64, 56, 44, 36];
+const TITLE_WITH_SUBTITLE_SIZE = 72;
+const TITLE_LINE_HEIGHT = 1.3;
+// Space left for the title between the tags and the footer.
+const TITLE_MAX_WIDTH = 1088;
+const TITLE_MAX_HEIGHT = 240;
+
+const phraseParser = loadDefaultJapaneseParser();
+
+// Approximate width in em, slightly overestimated for ASCII glyphs.
+function charWidth(char: string): number {
+  if (char > '~') {
+    return 1;
+  }
+  return /[A-Z]/.test(char) ? 0.7 : 0.6;
 }
 
-// Sizes are chosen so that the title fits between the tags and the footer.
-function titleFontSize(title: string, hasSubtitle: boolean): string {
-  if (hasSubtitle) {
-    return '72px';
+function textWidth(text: string): number {
+  return [...text].reduce((width, char) => width + charWidth(char), 0);
+}
+
+// Split into chunks that stay on one line: Japanese phrases, words when a
+// phrase is too long for a line, and characters when even a word is too long.
+function titleChunks(title: string, maxWidth: number): string[] {
+  const fits = (text: string) => textWidth(text.trimEnd()) <= maxWidth;
+  return phraseParser
+    .parse(title)
+    .flatMap((phrase) => (fits(phrase) ? [phrase] : phrase.split(/(?<= )/)))
+    .flatMap((word) => (fits(word) ? [word] : [...word]));
+}
+
+function wrapChunks(chunks: string[], maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const chunk of chunks) {
+    if (line && textWidth((line + chunk).trimEnd()) > maxWidth) {
+      lines.push(line.trimEnd());
+      line = '';
+    }
+    line += chunk;
   }
-  const width = titleWidth(title);
-  if (width > 60) {
-    return '44px';
+  return [...lines, line.trimEnd()];
+}
+
+// Narrow the lines as far as possible without adding one, to even them out.
+function balanceLines(chunks: string[], maxWidth: number): string[] {
+  let lines = wrapChunks(chunks, maxWidth);
+  const lineCount = lines.length;
+  const minWidth = Math.max(...chunks.map((chunk) => textWidth(chunk.trimEnd())));
+  for (let width = maxWidth - 0.5; width >= minWidth; width -= 0.5) {
+    const narrower = wrapChunks(chunks, width);
+    if (narrower.length > lineCount) {
+      break;
+    }
+    lines = narrower;
   }
-  if (width > 40) {
-    return '52px';
-  }
-  if (width > 27) {
-    return '64px';
-  }
-  return '76px';
+  return lines;
+}
+
+interface TitleLayout {
+  lines: string[];
+  fontSize: number;
+}
+
+// Use the largest size at which the title fits above the footer.
+function layoutTitle(title: string, sizes: number[]): TitleLayout {
+  const layouts = sizes.map((fontSize) => {
+    const maxWidth = TITLE_MAX_WIDTH / fontSize;
+    return { lines: balanceLines(titleChunks(title, maxWidth), maxWidth), fontSize };
+  });
+  return (
+    layouts.find(
+      ({ lines, fontSize }) => lines.length * fontSize * TITLE_LINE_HEIGHT <= TITLE_MAX_HEIGHT,
+    ) ?? layouts[layouts.length - 1]
+  );
 }
 
 function titleLineHeight(hasSubtitle: boolean): string {
   if (hasSubtitle) {
     return '1.2';
   }
-  return '1.3';
+  return String(TITLE_LINE_HEIGHT);
 }
 
 function titleBlock(title: string, subtitle: string | undefined): SatoriNode {
   const hasSubtitle = Boolean(subtitle);
+  const { lines, fontSize } = layoutTitle(
+    title,
+    hasSubtitle ? [TITLE_WITH_SUBTITLE_SIZE] : TITLE_SIZES,
+  );
   const titleNode: SatoriNode = {
     type: 'div',
     props: {
       style: {
-        fontSize: titleFontSize(title, hasSubtitle),
+        fontSize: `${fontSize}px`,
         fontWeight: '700',
         color: '#e5e7eb',
         lineHeight: titleLineHeight(hasSubtitle),
         letterSpacing: '-0.02em',
-        wordBreak: 'break-word',
-        textWrap: 'balance',
+        display: 'flex',
+        flexDirection: 'column',
+        whiteSpace: 'nowrap',
       },
-      children: title,
+      children: lines.map((line) => ({ type: 'div', props: { children: line } })),
     },
   };
 
